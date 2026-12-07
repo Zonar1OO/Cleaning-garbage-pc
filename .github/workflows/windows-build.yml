@@ -1,0 +1,36 @@
+name: Build Windows app
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller==6.17.0
+      - name: Build executable
+        run: python -m PyInstaller --onefile --windowed --name QuietStart cleaner.py
+      - name: Smoke test executable
+        shell: pwsh
+        run: |
+          $process = Start-Process -FilePath .\dist\QuietStart.exe -ArgumentList '--help' -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "Executable failed with exit code $($process.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QuietStart-Windows
+          path: dist/QuietStart.exe
+          if-no-files-found: error
+          retention-days: 30
